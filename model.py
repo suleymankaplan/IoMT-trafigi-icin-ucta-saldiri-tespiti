@@ -32,6 +32,27 @@ class DepthwiseSeparableConv1d(nn.Module):
         return self.act(x)
 
 
+class OnnxSafeAdaptiveMaxPool1d(nn.Module):
+    """Her girdi uzunluğunda (ör. 34 özellik -> L=8 -> 5) ONNX'e sorunsuz aktarılan AdaptiveMaxPool1d."""
+
+    def __init__(self, output_size: int) -> None:
+        super().__init__()
+        self.output_size = output_size
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        length = x.shape[-1]
+        out_sz = self.output_size
+        if length % out_sz == 0:
+            stride = length // out_sz
+            return F.max_pool1d(x, kernel_size=stride, stride=stride)
+        bins = []
+        for i in range(out_sz):
+            start = (i * length) // out_sz
+            end = ((i + 1) * length + out_sz - 1) // out_sz
+            bins.append(x[:, :, start:end].amax(dim=-1, keepdim=True))
+        return torch.cat(bins, dim=-1)
+
+
 class EdgeIoMT1DCNN(nn.Module):
     """Giyilebilir/Tıbbi IoT ağ geçitleri için kompakt 1D-CNN saldırı tespit modeli.
 
@@ -82,7 +103,7 @@ class EdgeIoMT1DCNN(nn.Module):
         )
         self.block3 = nn.Sequential(
             DepthwiseSeparableConv1d(c3, c4, kernel_size=kernel_size),
-            nn.AdaptiveMaxPool1d(5),
+            OnnxSafeAdaptiveMaxPool1d(5),
         )
 
         self.classifier = nn.Sequential(
