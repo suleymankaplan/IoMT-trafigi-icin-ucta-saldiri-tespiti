@@ -1,0 +1,14 @@
+# Python & ortam
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# Büyük veri setleri ve ara çıktılar (GitHub limitini aşmamak için)
+datasets/
+processed/
+results/
